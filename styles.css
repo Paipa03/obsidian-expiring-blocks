@@ -1,4 +1,13 @@
-/* A monochrome input shell; color is reserved for approaching expiry. */
+/* A monochrome input shell; color is reserved for approaching expiry.
+   Layout values of the frame live here only (plugin.js reads --eb-frame-pad-x). */
+body {
+  --eb-frame-pad-x: 16px;        /* body text to the frame's left and right edge */
+  --eb-frame-pad-y: 10px;        /* first / last row to the frame's top and bottom edge */
+  --eb-frame-gap-top: 4px;       /* title row to frame */
+  --eb-frame-gap-bottom: 6px;    /* frame to the next row */
+  --eb-frame-radius: var(--radius-m, 8px);
+  --eb-frame-border: var(--background-modifier-border);
+}
 .cm-editor .cm-content > .cm-line.eb-title-line {
   font-weight: 500;
   border-radius: 5px;
@@ -48,30 +57,39 @@
 .cm-editor button.eb-reset:hover, .cm-editor button.eb-clear:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .cm-editor button.eb-reset:focus-visible, .cm-editor button.eb-clear:focus-visible { outline: 1px solid var(--text-muted); outline-offset: 2px; }
 .eb-clear svg { width: 1em; height: 1em; }
+/* Actions stay quiet until the title row is pointed at (touch keeps them full). */
+@media (hover: hover) {
+  .cm-editor button.eb-reset, .cm-editor button.eb-clear { opacity: .45; transition: opacity .12s ease; }
+  .cm-editor .cm-line.eb-title-line:hover button.eb-reset,
+  .cm-editor .cm-line.eb-title-line:hover button.eb-clear,
+  .cm-editor button.eb-reset:focus-visible,
+  .cm-editor button.eb-clear:focus-visible { opacity: 1; }
+}
 .cm-editor .cm-content > .cm-line.eb-body-line {
   background: var(--background-secondary);
-  border-inline: 1px solid var(--background-modifier-border-hover);
+  border-inline: 1px solid var(--eb-frame-border);
   padding-block: 0 !important;
-  padding-inline-end: 12px !important;
+  padding-inline-end: var(--eb-frame-pad-x) !important;
   margin-block: 0 !important;
   min-height: 1.55em;
 }
 .cm-editor .cm-content > .cm-line.eb-body-first {
-  border-top: 1px solid var(--background-modifier-border-hover);
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
-  padding-top: 7px !important;
-  margin-top: 3px !important;
+  border-top: 1px solid var(--eb-frame-border);
+  border-top-left-radius: var(--eb-frame-radius);
+  border-top-right-radius: var(--eb-frame-radius);
+  padding-top: var(--eb-frame-pad-y) !important;
+  margin-top: var(--eb-frame-gap-top) !important;
 }
 .cm-editor .cm-content > .cm-line.eb-body-last {
-  border-bottom: 1px solid var(--background-modifier-border-hover);
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
-  padding-bottom: 7px !important;
-  margin-bottom: 5px !important;
+  border-bottom: 1px solid var(--eb-frame-border);
+  border-bottom-left-radius: var(--eb-frame-radius);
+  border-bottom-right-radius: var(--eb-frame-radius);
+  padding-bottom: var(--eb-frame-pad-y) !important;
+  margin-bottom: var(--eb-frame-gap-bottom) !important;
 }
-/* Frame drawn as one rectangle per block by the eb-frame-layer (plugin.js).
-   Rows keep their 1px borders (transparent) so text does not move. */
+/* Frame drawn as one rectangle per block by the eb-frame-layer (plugin.js),
+   starting --eb-frame-pad-x before the text column. Rows keep their 1px
+   borders (transparent) so text does not move. */
 body.eb-layer-frame .cm-editor .cm-content > .cm-line.eb-body-line {
   background: transparent;
   border-color: transparent;
@@ -81,17 +99,26 @@ body.eb-layer-frame .cm-editor .cm-content > .cm-line.eb-body-line {
   position: absolute;
   box-sizing: border-box;
   background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border-hover);
-  border-radius: 6px;
+  border: 1px solid var(--eb-frame-border);
+  border-radius: var(--eb-frame-radius);
   pointer-events: none;
+}
+/* Rendered blocks (callouts, embeds) keep the same right padding as text. */
+body.eb-layer-frame .cm-editor .cm-content .eb-body-visual {
+  width: calc(100% - var(--nsb-hierarchy-offset, 0px) - var(--eb-frame-pad-x)) !important;
+  max-width: calc(100% - var(--nsb-hierarchy-offset, 0px) - var(--eb-frame-pad-x)) !important;
+}
+/* Quote bar next to the quoted text instead of at the row's outer edge. */
+body.eb-layer-frame .cm-editor .cm-content > .cm-line.eb-body-line.HyperMD-quote::before {
+  left: calc(18px + var(--nsb-toggle-depth, 1) * 22px);
 }
 .cm-editor .cm-content > .cm-line.eb-body-empty { position: relative; }
 .cm-editor .cm-content > .cm-line.eb-body-empty:after {
   content: attr(data-eb-placeholder);
   position: absolute;
   left: calc(18px + var(--nsb-toggle-depth, 1) * 22px);
-  right: 12px;
-  top: 7px;
+  right: var(--eb-frame-pad-x);
+  top: var(--eb-frame-pad-y);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -101,6 +128,6 @@ body.eb-layer-frame .cm-editor .cm-content > .cm-line.eb-body-line {
 }
 .cm-editor .eb-body-visual {
   background: var(--background-secondary) !important;
-  border: 1px solid var(--background-modifier-border-hover) !important;
-  border-radius: 6px;
+  border: 1px solid var(--eb-frame-border) !important;
+  border-radius: var(--eb-frame-radius);
 }

@@ -1,5 +1,5 @@
 /*
- * Expiring Blocks 1.1.3 - by paipa, MIT License
+ * Expiring Blocks 1.1.4 - by paipa, MIT License
  * https://github.com/Paipa03/obsidian-expiring-blocks
  *
  * Maintainer notes:
@@ -2949,6 +2949,14 @@ var require_toggle_engine = __commonJS({
       .nsb-toggle-triangle.is-empty.is-active::before{opacity:.24!important;}
       .cm-line.nsb-toggle-drop-target{background:rgba(124,58,237,.10)!important;border-radius:3px;}
       .nsb-caret-anchor{display:inline-block;width:0;padding:0;margin:0;}
+      /* Obsidian pins the table widget to margin-left:-16px !important (16px
+         padding room for its row handles), which overrode the inline offset,
+         so tables inside a toggle stayed at the page edge. */
+      .markdown-source-view.mod-cm6 .cm-content > .cm-table-widget.nsb-hierarchy-visual{
+        margin-left:calc(var(--nsb-hierarchy-offset,0px) - 16px)!important;
+        width:calc(100% - var(--nsb-hierarchy-offset,0px) + 16px)!important;
+        max-width:calc(100% - var(--nsb-hierarchy-offset,0px) + 16px)!important;
+      }
       .nsb-hierarchy-visual{
         min-width:0!important;
         pointer-events:auto!important;
@@ -3212,7 +3220,8 @@ var require_toggle_engine = __commonJS({
           if (markerLines.has(i) || titleLines.has(i) || isLineHiddenByCollapsedToggle(toggles, i)) continue;
           if (isVacuumLine(doc, i)) {
             if (isHardVacuumLine(doc, i)) {
-              addReplaceLineDecoration(decos, doc, i);
+              if (i > 0) decos.push(import_view.Decoration.replace({}).range(doc.line(i).to, doc.line(i + 1).to));
+              else addReplaceLineDecoration(decos, doc, i);
               continue;
             }
             const line2 = doc.line(i + 1);
@@ -5692,21 +5701,32 @@ var ExpiringBlocks = class extends Plugin {
       return null;
     }
   }
+  // Toggle depth of a block, read from the engine's --nsb-toggle-depth on its
+  // first body row (widget rows do not carry it, so look a few rows further).
+  frameDepth(first) {
+    for (let el = first, n = 0; el && n < 40; el = el.nextElementSibling, n++) {
+      if (!el.classList?.contains("eb-body-line")) continue;
+      const d = parseFloat(getComputedStyle(el).getPropertyValue("--nsb-toggle-depth"));
+      if (d > 0) return d;
+    }
+    return 1;
+  }
   frameMarkers(view) {
     const frames = this.frames?.get(view.state.doc);
     if (!frames || !frames.length) return [];
     const scroller = view.scrollDOM, sRect = scroller.getBoundingClientRect();
     const baseLeft = sRect.left - scroller.scrollLeft, baseTop = sRect.top - scroller.scrollTop;
     const content = view.contentDOM, cRect = content.getBoundingClientRect(), cs = getComputedStyle(content);
-    const left = cRect.left + (parseFloat(cs.paddingLeft) || 0), right = cRect.right - (parseFloat(cs.paddingRight) || 0);
-    if (!(right > left)) return [];
+    const contentLeft = cRect.left + (parseFloat(cs.paddingLeft) || 0), right = cRect.right - (parseFloat(cs.paddingRight) || 0);
+    const padX = parseFloat(getComputedStyle(view.dom).getPropertyValue("--eb-frame-pad-x")) || 16;
     const { from: vFrom, to: vTo } = view.viewport, markers = [];
     for (const f of frames) {
       if (f.to < vFrom || f.from > vTo) continue;
       const first = this.frameRow(view, f.from), last = this.frameRow(view, f.to);
       const top = first ? first.getBoundingClientRect().top : view.documentTop + view.lineBlockAt(f.from).top;
       const bottom = last ? last.getBoundingClientRect().bottom : view.documentTop + view.lineBlockAt(f.to).bottom;
-      if (!(bottom > top)) continue;
+      const left = Math.max(contentLeft, contentLeft + 1 + 18 + this.frameDepth(first) * 22 - padX);
+      if (!(bottom > top) || !(right > left)) continue;
       markers.push(new RectangleMarker("eb-frame", left - baseLeft, top - baseTop, right - left, bottom - top));
     }
     return markers;
