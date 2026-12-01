@@ -70,6 +70,21 @@
   padding-bottom: 7px !important;
   margin-bottom: 5px !important;
 }
+/* Frame drawn as one rectangle per block by the eb-frame-layer (plugin.js).
+   Rows keep their 1px borders (transparent) so text does not move. */
+body.eb-layer-frame .cm-editor .cm-content > .cm-line.eb-body-line {
+  background: transparent;
+  border-color: transparent;
+}
+.cm-editor .eb-frame-layer { z-index: -2; }
+.cm-editor .eb-frame-layer .eb-frame {
+  position: absolute;
+  box-sizing: border-box;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: 6px;
+  pointer-events: none;
+}
 .cm-editor .cm-content > .cm-line.eb-body-empty { position: relative; }
 .cm-editor .cm-content > .cm-line.eb-body-empty:after {
   content: attr(data-eb-placeholder);

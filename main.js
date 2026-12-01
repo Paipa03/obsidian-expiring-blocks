@@ -1,5 +1,5 @@
 /*
- * Expiring Blocks 1.1.2 - by paipa, MIT License
+ * Expiring Blocks 1.1.3 - by paipa, MIT License
  * https://github.com/Paipa03/obsidian-expiring-blocks
  *
  * Maintainer notes:
@@ -5388,7 +5388,7 @@ var require_toggle_engine = __commonJS({
 // plugin.js
 var { Plugin, PluginSettingTab, Setting, Notice, MarkdownView, setIcon } = require("obsidian");
 var { EditorState, EditorSelection, Transaction, Prec } = require("@codemirror/state");
-var { Decoration, WidgetType, ViewPlugin } = require("@codemirror/view");
+var { Decoration, WidgetType, ViewPlugin, layer, RectangleMarker } = require("@codemirror/view");
 var core = require_core();
 var ToggleEngine = require_toggle_engine().default;
 var TWO_HOURS = 2 * 60 * 60 * 1e3;
@@ -5503,7 +5503,16 @@ var ExpiringBlocks = class extends Plugin {
       if (!checking) this.create(editor, editor.getCursor().line);
       return true;
     } });
+    const frameLayer = layer ? [layer({
+      above: false,
+      class: "eb-frame-layer",
+      update: (u) => u.docChanged || u.viewportChanged || u.geometryChanged || u.transactions.length > 0,
+      markers: (view) => this.frameMarkers(view)
+    })] : [];
+    if (frameLayer.length) document.body.classList.add("eb-layer-frame");
+    this.register(() => document.body.classList.remove("eb-layer-frame"));
     this.registerEditorExtension([
+      ...frameLayer,
       Prec.highest(EditorState.transactionFilter.of((tr) => this.renewTransaction(tr))),
       ViewPlugin.define((view) => {
         const capture = (event) => {
@@ -5671,8 +5680,41 @@ var ExpiringBlocks = class extends Plugin {
       userEvent: INTERNAL + "reset"
     });
   }
+  // Rows of the document: a .cm-line or a block widget, i.e. a direct child of
+  // .cm-content. Null when the position is outside the rendered viewport.
+  frameRow(view, pos) {
+    try {
+      const { node, offset } = view.domAtPos(pos);
+      let el = node === view.contentDOM ? node.childNodes[offset] || node.childNodes[offset - 1] : node.nodeType === 1 ? node : node.parentElement;
+      while (el && el.parentElement !== view.contentDOM) el = el.parentElement;
+      return el && el.getClientRects().length ? el : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  frameMarkers(view) {
+    const frames = this.frames?.get(view.state.doc);
+    if (!frames || !frames.length) return [];
+    const scroller = view.scrollDOM, sRect = scroller.getBoundingClientRect();
+    const baseLeft = sRect.left - scroller.scrollLeft, baseTop = sRect.top - scroller.scrollTop;
+    const content = view.contentDOM, cRect = content.getBoundingClientRect(), cs = getComputedStyle(content);
+    const left = cRect.left + (parseFloat(cs.paddingLeft) || 0), right = cRect.right - (parseFloat(cs.paddingRight) || 0);
+    if (!(right > left)) return [];
+    const { from: vFrom, to: vTo } = view.viewport, markers = [];
+    for (const f of frames) {
+      if (f.to < vFrom || f.from > vTo) continue;
+      const first = this.frameRow(view, f.from), last = this.frameRow(view, f.to);
+      const top = first ? first.getBoundingClientRect().top : view.documentTop + view.lineBlockAt(f.from).top;
+      const bottom = last ? last.getBoundingClientRect().bottom : view.documentTop + view.lineBlockAt(f.to).bottom;
+      if (!(bottom > top)) continue;
+      markers.push(new RectangleMarker("eb-frame", left - baseLeft, top - baseTop, right - left, bottom - top));
+    }
+    return markers;
+  }
   decorate(doc, toggles, decos) {
     const blocks = this.editingBlocks(doc, toggles), now = Date.now();
+    const frames = [];
+    (this.frames ||= /* @__PURE__ */ new WeakMap()).set(doc, frames);
     for (const b of blocks) {
       if (toggles.some((t2) => !t2.open && b.titleLine >= t2.bodyStartLine && b.titleLine <= t2.endLine)) continue;
       const t = toggles.find((t2) => t2.startLine === b.startLine);
@@ -5686,6 +5728,7 @@ var ExpiringBlocks = class extends Plugin {
         if (toggles.some((x) => n === x.endLine || !x.inline && n === x.startLine || !x.open && n >= x.bodyStartLine && n <= x.endLine)) continue;
         visible.push(n);
       }
+      if (visible.length) frames.push({ from: doc.line(visible[0] + 1).from, to: doc.line(visible[visible.length - 1] + 1).from });
       for (const n of visible) {
         let cls = "eb-body-line";
         if (n === visible[0]) cls += " eb-body-first";
